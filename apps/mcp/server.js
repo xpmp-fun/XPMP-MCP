@@ -1,10 +1,14 @@
+import manifest from "../../package.json" with { type: "json" };
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { launch, quickLaunch, status } from "../../packages/core/src/launch.js";
 import { ApiError } from "../../packages/core/src/xpmp/session.js";
 
-const server = new McpServer({ name: "xpmp-mcp", version: "0.1.0" });
+const server = new McpServer({
+  name: manifest.name,
+  version: manifest.version,
+});
 const bytes = (n) =>
   z
     .string()

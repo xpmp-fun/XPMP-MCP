@@ -1,0 +1,115 @@
+#!/usr/bin/env node
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readlinkSync,
+  symlinkSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+const home = homedir();
+const root = join(home, ".xpmp-mcp");
+const runtime = join(root, "runtime");
+const installed = join(runtime, "node_modules", "xpmp-mcp");
+const server = join(installed, "apps/mcp/server.js");
+const skills = join(installed, "plugins/xpmp-mcp/skills");
+
+function linkSkills(directory) {
+  mkdirSync(directory, { recursive: true });
+  for (const name of readdirSync(skills)) {
+    const target = join(skills, name);
+    const link = join(directory, name);
+    try {
+      symlinkSync(target, link, "dir");
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      if (!lstatSync(link).isSymbolicLink() || readlinkSync(link) !== target)
+        console.warn(`Kept existing skill at ${link}`);
+    }
+  }
+}
+
+function install() {
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  mkdirSync(runtime, { recursive: true });
+  execFileSync(
+    "npm",
+    [
+      "install",
+      "--prefix",
+      runtime,
+      "--install-links",
+      "--ignore-scripts",
+      "--prefer-offline",
+      "--no-save",
+      "--no-fund",
+      "--no-audit",
+      resolve(import.meta.dirname, "../.."),
+    ],
+    { cwd: runtime, stdio: "inherit" },
+  );
+  execFileSync(process.execPath, [server], {
+    cwd: runtime,
+    stdio: "ignore",
+    timeout: 15000,
+  });
+  console.log(
+    `XPMP installed. MCP command: ${JSON.stringify([process.execPath, server])}`,
+  );
+  linkSkills(join(home, ".agents/skills"));
+  const options = { cwd: home, encoding: "utf8" };
+  const codex = spawnSync("codex", ["mcp", "list", "--json"], options);
+  if (codex.error?.code !== "ENOENT") {
+    if (codex.status !== 0) throw Error("Could not read Codex MCP settings.");
+    if (JSON.parse(codex.stdout).some(({ name }) => name === "xpmp"))
+      console.log("Kept existing Codex xpmp configuration.");
+    else
+      execFileSync(
+        "codex",
+        ["mcp", "add", "xpmp", "--", process.execPath, server],
+        options,
+      );
+  }
+  const claude = spawnSync("claude", ["mcp", "get", "xpmp"], options);
+  if (claude.error?.code !== "ENOENT") {
+    if (claude.error) throw claude.error;
+    linkSkills(join(home, ".claude/skills"));
+    if (claude.status === 0)
+      console.log("Kept existing Claude Code xpmp configuration.");
+    else
+      execFileSync(
+        "claude",
+        [
+          "mcp",
+          "add",
+          "--scope",
+          "user",
+          "xpmp",
+          "--",
+          process.execPath,
+          server,
+        ],
+        options,
+      );
+  }
+  if (codex.error && claude.error)
+    console.log(
+      "No supported CLI found. Register the MCP command above in your client.",
+    );
+  else console.log("Restart your Agent to load XPMP.");
+}
+
+if (process.argv.length > 2) {
+  console.error("Usage: npx xpmp-mcp");
+  process.exitCode = 2;
+} else {
+  try {
+    install();
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

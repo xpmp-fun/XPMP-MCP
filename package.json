@@ -1,7 +1,6 @@
 {
   "name": "xpmp-mcp",
   "version": "0.1.0",
-  "private": true,
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -26,5 +25,18 @@
   },
   "overrides": {
     "@types/ws": "8.18.1"
-  }
+  },
+  "bin": {
+    "xpmp-mcp": "apps/mcp/install.js"
+  },
+  "description": "Local XPMP MCP server and Agent Skills for Solana token launches",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xpmp-fun/XPMP-MCP.git"
+  },
+  "files": [
+    "apps/mcp",
+    "packages/core/src",
+    "plugins/xpmp-mcp/skills"
+  ]
 }
