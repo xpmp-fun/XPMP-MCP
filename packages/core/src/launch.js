@@ -1,7 +1,7 @@
+import { credential } from "./credential.js";
 import {
   payerKey,
   payerName,
-  credential,
   session,
   localDir,
   savePrivate,
@@ -309,7 +309,7 @@ async function submitOnce(rpc, tx, payer, plan, token, record) {
     payer.toBase58() !== plan.payer
   )
     throw Error("Approval mismatch");
-  const passphrase = credential();
+  const passphrase = credential("launch");
   if (Date.parse(record.expiresAt) <= Date.now())
     throw Error("Expired reservation");
   mkdirSync(receipts(), { recursive: true, mode: 0o700 });

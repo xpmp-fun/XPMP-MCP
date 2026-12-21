@@ -16,7 +16,7 @@ The installation lives in `~/.xpmp-mcp/runtime/node_modules/xpmp-mcp`, independe
 }
 ```
 
-- Use a funded [OWS](https://github.com/open-wallet-standard/core) payer. The default name is `xpmp-payer`. Set `OWS_VAULT` for a nondefault vault. On macOS a local password dialog opens for login and approved submission. Other hosts require `OWS_TOKEN` injected locally. Keep credentials out of chat, source files and tool arguments.
+- Use a funded [OWS](https://github.com/open-wallet-standard/core) payer. The default name is `xpmp-payer`. Set `OWS_VAULT` for a nondefault vault.
 - SOLANA_RPC_URL optionally overrides the public mainnet RPC. Use a trusted endpoint. The server checks the genesis hash before chain operations.
 
 ## Optional project dependency
@@ -31,13 +31,19 @@ This installs the package locally. Run `npx xpmp-mcp` to configure the Agent.
 
 ## Wallet and login
 
-On macOS, create a local OWS payer only if you need one.
+Use macOS or glibc Linux on x64 or ARM64. On Windows, run Node.js, npm and the Agent inside the same WSL2 Linux distribution.
+
+- macOS uses a system password dialog.
+- Linux and WSL2 hide input in an interactive Bash terminal. Background MCP signing uses Zenity with a graphical session (WSLg on Windows). On Ubuntu or Debian, install it with `sudo apt install zenity`.
+- Without a prompt, wallet creation stops. For headless sign-in and approved signing, a locally injected `OWS_TOKEN` takes precedence over prompts. Never share secrets in chat, tool arguments or configuration files.
+
+Create a local OWS payer only if you need one.
 
 ```sh
 npx xpmp-mcp wallet create
 ```
 
-The default name is `xpmp-payer`. Use the same `OWS_PAYER` and `OWS_VAULT` settings as the MCP server. Existing wallets are never replaced. Enter a unique passphrase of at least eight characters twice in the local dialogs. Never put it in a command or chat. The command prints only the wallet name and public Solana address. It does not sign in or transfer funds.
+The default name is `xpmp-payer`. Use the same `OWS_PAYER` and `OWS_VAULT` settings as the MCP server. Existing wallets are never replaced. Enter a unique passphrase of at least eight characters twice at the local prompts. Never put it in a command or chat. The command prints only the wallet name and public Solana address. It does not sign in or transfer funds.
 
 Use the `xpmp-wallet-create` skill to check the payer. Back up the encrypted wallet and verify recovery before funding. No local Mint wallet is required.
 

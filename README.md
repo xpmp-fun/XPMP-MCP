@@ -4,7 +4,7 @@ Create a wallet, sign in and launch Solana tokens with a local MCP server and th
 
 ## Setup
 
-Use Node.js 22.14+ and npm on macOS or Linux.
+Use Node.js 22.14+ and npm on macOS, glibc Linux or Windows with WSL2. In WSL2, run Node.js and your Agent in the same Linux distribution.
 
 ```sh
 npx xpmp-mcp
@@ -14,7 +14,7 @@ Restart your Agent. The installer connects Codex and Claude Code when their CLIs
 
 To add XPMP-MCP to a project, run `npm i xpmp-mcp` in the project directory. Run `npx xpmp-mcp` separately to configure your Agent.
 
-On macOS, run `npx xpmp-mcp wallet create` to create a local payer wallet. Back it up before funding.
+Run `npx xpmp-mcp wallet create` to create a local payer wallet. Back it up before funding. On Linux and WSL2, install Zenity for graphical password prompts when signing from your Agent.
 
 Check your session with `npx xpmp-mcp status`. To sign in, run `npx xpmp-mcp signin`. Sign-in never authorizes a transaction.
 

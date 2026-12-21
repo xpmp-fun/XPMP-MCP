@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { credential } from "../credential.js";
 import {
   existsSync,
   mkdirSync,
@@ -23,23 +23,6 @@ export function payerKey() {
     .getWallet(payerName(), process.env.OWS_VAULT)
     .accounts.find((a) => a.chainId.startsWith("solana:"));
   return new PublicKey(account.address);
-}
-
-export function credential(login = false) {
-  if (process.env.OWS_TOKEN) return process.env.OWS_TOKEN;
-  if (process.platform !== "darwin") throw Error("OWS credential required");
-  const prompt = login
-    ? "Sign in to XPMP only. No transaction."
-    : "Sign the approved mainnet launch transaction.";
-  const dialog = spawnSync("/usr/bin/osascript", ["-"], {
-    input: `return text returned of (display dialog "${prompt} Enter the payer passphrase." default answer "" with hidden answer)`,
-    stdio: ["pipe", "pipe", "ignore"],
-  });
-  if (dialog.status !== 0) throw Error("Canceled");
-  const secret = dialog.stdout.toString().replace(/\n$/, "");
-  dialog.stdout.fill(0);
-  if (!secret) throw Error("Missing credential");
-  return secret;
 }
 
 export function savePrivate(path, data) {
@@ -116,7 +99,7 @@ export async function signIn() {
   const wallet = payerKey().toBase58();
   const { data } = await request("auth/challenge", { wallet });
   const message = signInMessage(data, wallet);
-  const passphrase = credential(true);
+  const passphrase = credential("signin");
   if (Date.now() >= data.expiresAt) throw Error("Expired challenge");
   const signed = ows.signMessage(
     payerName(),

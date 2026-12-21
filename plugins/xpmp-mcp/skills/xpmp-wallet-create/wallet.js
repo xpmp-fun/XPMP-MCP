@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { credential } from "../../../../packages/core/src/credential.js";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { realpathSync } from "node:fs";
@@ -9,23 +9,7 @@ import {
   listWallets,
 } from "@open-wallet-standard/core";
 
-function promptPassphrase() {
-  const dialog = spawnSync("/usr/bin/osascript", ["-"], {
-    input: `set firstEntry to text returned of (display dialog "XPMP: enter a new OWS wallet passphrase (at least 8 characters)" default answer "" with hidden answer)
-set secondEntry to text returned of (display dialog "XPMP: repeat the passphrase" default answer "" with hidden answer)
-considering case
-  if firstEntry is not secondEntry then error number -128
-end considering
-return firstEntry`,
-    stdio: ["pipe", "pipe", "ignore"],
-  });
-  if (dialog.status !== 0) throw Error("Canceled");
-  const secret = dialog.stdout.toString("utf8").replace(/\n$/, "");
-  dialog.stdout.fill(0);
-  return secret;
-}
-
-export function wallets(action, names, vault, prompt = promptPassphrase) {
+export function wallets(action, names, vault, prompt = credential) {
   if (
     !["create", "check"].includes(action) ||
     !isAbsolute(vault) ||
@@ -39,8 +23,8 @@ export function wallets(action, names, vault, prompt = promptPassphrase) {
   if (action === "create") {
     if (existing.some((w) => names.includes(w.name) || names.includes(w.id)))
       throw Error("Name in use");
-    const secret = prompt();
-    if (Array.from(secret.trim()).length < 8 || /[\r\n]/.test(secret))
+    const secret = prompt("create");
+    if (Array.from(secret.trim()).length < 8 || secret !== prompt("confirm"))
       throw Error("Invalid passphrase");
     for (const name of names) createWallet(name, secret, 24, vault);
   }
@@ -53,11 +37,6 @@ export function wallets(action, names, vault, prompt = promptPassphrase) {
 }
 
 export function runWallet(action, names) {
-  if (action === "create" && process.platform !== "darwin") {
-    console.error("Wallet creation requires macOS.");
-    process.exitCode = 1;
-    return;
-  }
   process.umask(0o077);
   try {
     console.log(
@@ -73,7 +52,7 @@ export function runWallet(action, names) {
     console.error(
       error.message === "Name in use"
         ? "Wallet already exists. No wallet was created or replaced."
-        : "Wallet operation stopped. Check the wallet name and vault before retrying. Creation requires matching local macOS entries of at least 8 characters.",
+        : "Wallet operation stopped. Check the wallet name and vault before retrying. Creation requires matching local entries of at least 8 characters.",
     );
     process.exitCode = 1;
   }

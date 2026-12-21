@@ -16,13 +16,18 @@ test("wallet skill preserves existing wallets and returns only public fields", (
   };
   assert.throws(() => wallets("create", names, dir, cancel), /Canceled/);
   assert.throws(
-    () => wallets("create", ["../test"], dir, randomUUID),
+    () => wallets("create", ["../test"], dir, () => randomUUID()),
     /Invalid arguments/,
   );
   assert.equal(listWallets(dir).length, 0);
   const secret = randomUUID().slice(0, 8);
   assert.throws(
     () => wallets("create", names, dir, () => secret.slice(1)),
+    /Invalid passphrase/,
+  );
+  assert.equal(listWallets(dir).length, 0);
+  assert.throws(
+    () => wallets("create", names, dir, () => randomUUID()),
     /Invalid passphrase/,
   );
   assert.equal(listWallets(dir).length, 0);
