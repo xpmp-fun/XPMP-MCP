@@ -10,7 +10,6 @@ import {
 } from "@open-wallet-standard/core";
 
 function promptPassphrase() {
-  if (process.platform !== "darwin") throw Error("macOS required");
   const dialog = spawnSync("/usr/bin/osascript", ["-"], {
     input: `set firstEntry to text returned of (display dialog "XPMP: enter a new OWS wallet passphrase (at least 8 characters)" default answer "" with hidden answer)
 set secondEntry to text returned of (display dialog "XPMP: repeat the passphrase" default answer "" with hidden answer)
@@ -53,12 +52,13 @@ export function wallets(action, names, vault, prompt = promptPassphrase) {
   });
 }
 
-if (
-  process.argv[1] &&
-  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
-) {
+export function runWallet(action, names) {
+  if (action === "create" && process.platform !== "darwin") {
+    console.error("Wallet creation requires macOS.");
+    process.exitCode = 1;
+    return;
+  }
   process.umask(0o077);
-  const [, , action, ...names] = process.argv;
   try {
     console.log(
       JSON.stringify(
@@ -69,10 +69,20 @@ if (
         ),
       ),
     );
-  } catch {
+  } catch (error) {
     console.error(
-      "Wallet operation stopped. Check names and vault, then check each wallet separately before retrying. Creation requires matching local macOS entries of at least 8 characters.",
+      error.message === "Name in use"
+        ? "Wallet already exists. No wallet was created or replaced."
+        : "Wallet operation stopped. Check the wallet name and vault before retrying. Creation requires matching local macOS entries of at least 8 characters.",
     );
     process.exitCode = 1;
   }
+}
+
+if (
+  process.argv[1] &&
+  realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  const [, , action, ...names] = process.argv;
+  runWallet(action, names);
 }

@@ -14,6 +14,8 @@ Restart your Agent. The installer connects Codex and Claude Code when their CLIs
 
 To add XPMP-MCP to a project, run `npm i xpmp-mcp` in the project directory. Run `npx xpmp-mcp` separately to configure your Agent.
 
+On macOS, run `npx xpmp-mcp wallet create` to create a local payer wallet. Back it up before funding.
+
 Check your session with `npx xpmp-mcp status`. To sign in, run `npx xpmp-mcp signin`. Sign-in never authorizes a transaction.
 
 Launches use real SOL on mainnet and require separate approval. Keep credentials private.

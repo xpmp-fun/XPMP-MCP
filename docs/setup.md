@@ -31,7 +31,15 @@ This installs the package locally. Run `npx xpmp-mcp` to configure the Agent.
 
 ## Wallet and login
 
-Use the `xpmp-wallet-create` skill on macOS to create or check the payer. Back up the encrypted wallet and verify recovery before funding. No local Mint wallet is required.
+On macOS, create a local OWS payer only if you need one.
+
+```sh
+npx xpmp-mcp wallet create
+```
+
+The default name is `xpmp-payer`. Use the same `OWS_PAYER` and `OWS_VAULT` settings as the MCP server. Existing wallets are never replaced. Enter a unique passphrase of at least eight characters twice in the local dialogs. Never put it in a command or chat. The command prints only the wallet name and public Solana address. It does not sign in or transfer funds.
+
+Use the `xpmp-wallet-create` skill to check the payer. Back up the encrypted wallet and verify recovery before funding. No local Mint wallet is required.
 
 Check the current wallet session from any directory.
 

@@ -104,7 +104,16 @@ function install() {
 
 const args = process.argv.slice(2);
 const command = args[0];
-if (args.length === 1 && (command === "status" || command === "signin")) {
+if (args.length === 2 && command === "wallet" && args[1] === "create") {
+  const { payerName } = await import("../../packages/core/src/xpmp/session.js");
+  const { runWallet } = await import(
+    "../../plugins/xpmp-mcp/skills/xpmp-wallet-create/wallet.js"
+  );
+  runWallet("create", [payerName()]);
+} else if (
+  args.length === 1 &&
+  (command === "status" || command === "signin")
+) {
   const { sessionStatus, signIn } = await import(
     "../../packages/core/src/xpmp/session.js"
   );
@@ -128,7 +137,7 @@ if (args.length === 1 && (command === "status" || command === "signin")) {
     process.exitCode = 1;
   }
 } else if (args.length) {
-  console.error("Usage: npx xpmp-mcp [status|signin]");
+  console.error("Usage: npx xpmp-mcp [wallet create|status|signin]");
   process.exitCode = 2;
 } else {
   try {
