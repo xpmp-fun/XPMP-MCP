@@ -1,0 +1,13 @@
+---
+name: xpmp-wallet-create
+description: Create or check the encrypted OWS payer for XPMP Solana mainnet launches on macOS.
+---
+
+# XPMP wallet creation
+
+Use this skill when the owner explicitly requests real wallets. For setup questions, explain the workflow without creating anything. This skill never transfers funds, signs transactions, or submits a launch.
+
+1. Default to the reusable payer named `xpmp-payer`. Use an owner-specified name if requested. Names start with a lowercase ASCII letter and contain up to 48 lowercase letters, digits or hyphens. XPMP reserves the Mint during preview. Never create or fund a local Mint for this flow.
+2. Run `node <skill-dir>/wallet.js check xpmp-payer` from the installed checkout with the same OWS_VAULT as MCP. If found, report only the public address and preserve it. Never delete, replace or rename a wallet.
+3. Only for a requested missing payer, run `node <skill-dir>/wallet.js create xpmp-payer`. Ask the owner to enter a unique passphrase of at least 8 characters twice in the local macOS dialogs. Never request secrets in chat, inspect encrypted wallet files or log dialog output. On cancellation or failure check the name once and stop.
+4. Check the wallet again. Report the public SOL funding address and OWS_PAYER name. Remind the owner to keep an offline encrypted backup, store the passphrase separately and verify recovery before funding. Wallet setup grants no authorization to log in, sign or submit.

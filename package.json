@@ -1,0 +1,30 @@
+{
+  "name": "xpmp-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "start": "node apps/mcp/server.js",
+    "signin": "node apps/mcp/signin.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@meteora-ag/dynamic-bonding-curve-sdk": "2.0.1",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@open-wallet-standard/core": "1.4.5",
+    "@solana/web3.js": "^1.98.4",
+    "bs58": "^6.0.0",
+    "image-size": "^2.4.0",
+    "ipaddr.js": "1.9.1",
+    "ipfs-unixfs-importer": "^17.1.2",
+    "multiformats": "^14.0.8",
+    "zod": "^4.3.6"
+  },
+  "overrides": {
+    "@types/ws": "8.18.1"
+  }
+}
