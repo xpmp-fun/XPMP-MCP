@@ -273,19 +273,20 @@ test("vault previews reuse reservations and never claim without matching approva
     Object.assign(process.env, original);
     rmSync(dir, { recursive: true, force: true });
   });
-  const check = () =>
+  const check = (command) =>
     JSON.parse(
-      execFileSync(process.execPath, ["apps/mcp/cli.js", "status"], {
+      execFileSync(process.execPath, ["apps/mcp/cli.js", command], {
         encoding: "utf8",
         timeout: 5000,
       }),
     );
-  assert.deepEqual(check(), { state: "wallet_required" });
+  for (const command of ["status", "signin"])
+    assert.deepEqual(check(command), { state: "wallet_required" });
   assert.equal(existsSync(join(dir, "wallets")), false);
   const wallet = createWallet("payer", "test", 12, dir).accounts.find((a) =>
     a.chainId.startsWith("solana:"),
   ).address;
-  assert.deepEqual(check(), { state: "login_required", wallet });
+  assert.deepEqual(check("status"), { state: "login_required", wallet });
   const address = "ff2NUMicx9PNUqdcJU2MWpXtgsedonJhrsGase4xpmp";
   const files = new Map();
   async function add(content) {

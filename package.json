@@ -1,6 +1,6 @@
 {
   "name": "xpmp-mcp",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -8,7 +8,6 @@
   },
   "scripts": {
     "start": "node apps/mcp/server.js",
-    "signin": "node apps/mcp/signin.js",
     "test": "node --test"
   },
   "dependencies": {

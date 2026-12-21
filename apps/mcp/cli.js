@@ -103,18 +103,32 @@ function install() {
 }
 
 const args = process.argv.slice(2);
-if (args.length === 1 && args[0] === "status") {
-  const { sessionStatus } = await import(
+const command = args[0];
+if (args.length === 1 && (command === "status" || command === "signin")) {
+  const { sessionStatus, signIn } = await import(
     "../../packages/core/src/xpmp/session.js"
   );
   try {
-    console.log(JSON.stringify(await sessionStatus()));
+    const status = await sessionStatus();
+    if (command === "signin" && status.state === "login_required") {
+      console.error(
+        "Signing an XPMP sign-in message only. No transaction will be signed.",
+      );
+      const wallet = await signIn();
+      console.log(JSON.stringify({ state: "signed_in", wallet }));
+    } else {
+      console.log(JSON.stringify(status));
+    }
   } catch {
-    console.error("Unable to verify the XPMP session.");
+    console.error(
+      command === "signin"
+        ? "XPMP sign-in failed. Check the payer, local OWS credential and XPMP availability."
+        : "Unable to verify the XPMP session.",
+    );
     process.exitCode = 1;
   }
 } else if (args.length) {
-  console.error("Usage: npx xpmp-mcp [status]");
+  console.error("Usage: npx xpmp-mcp [status|signin]");
   process.exitCode = 2;
 } else {
   try {
