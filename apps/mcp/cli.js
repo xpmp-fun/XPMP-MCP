@@ -104,19 +104,42 @@ function install() {
 
 const args = process.argv.slice(2);
 const command = args[0];
-if (args.length === 2 && command === "wallet" && args[1] === "create") {
+if (command === "wallet" && args[1] === "approval" && args.length <= 3) {
+  const { configuredPayer } =
+    await import("../../packages/core/src/xpmp/session.js");
+  const { approvalMode, setApprovalMode } =
+    await import("../../packages/core/src/approval.js");
+  const payer = configuredPayer();
+  if (!payer) {
+    console.log(JSON.stringify({ state: "wallet_required" }));
+    process.exitCode = 1;
+  } else {
+    try {
+      if (args.length === 3) setApprovalMode(payer, args[2]);
+      console.log(
+        JSON.stringify({ wallet: payer.toBase58(), mode: approvalMode(payer) }),
+      );
+    } catch {
+      console.error(
+        "Cannot save approval mode. Use prompt or digest and check local permissions.",
+      );
+      process.exitCode = 1;
+    }
+  }
+} else if (args.length === 2 && command === "wallet" && args[1] === "preview") {
+  const { walletPreview } = await import("../../packages/core/src/wallet.js");
+  console.log(JSON.stringify(await walletPreview()));
+} else if (args.length === 2 && command === "wallet" && args[1] === "create") {
   const { payerName } = await import("../../packages/core/src/xpmp/session.js");
-  const { runWallet } = await import(
-    "../../plugins/xpmp-mcp/skills/xpmp-wallet-create/wallet.js"
-  );
+  const { runWallet } =
+    await import("../../plugins/xpmp-mcp/skills/xpmp-wallet-create/wallet.js");
   runWallet("create", [payerName()]);
 } else if (
   args.length === 1 &&
   (command === "status" || command === "signin")
 ) {
-  const { sessionStatus, signIn } = await import(
-    "../../packages/core/src/xpmp/session.js"
-  );
+  const { sessionStatus, signIn } =
+    await import("../../packages/core/src/xpmp/session.js");
   try {
     const status = await sessionStatus();
     if (command === "signin" && status.state === "login_required") {
@@ -137,7 +160,9 @@ if (args.length === 2 && command === "wallet" && args[1] === "create") {
     process.exitCode = 1;
   }
 } else if (args.length) {
-  console.error("Usage: npx xpmp-mcp [wallet create|status|signin]");
+  console.error(
+    "Usage: npx xpmp-mcp [wallet create|wallet preview|wallet approval [prompt|digest]|status|signin]",
+  );
   process.exitCode = 2;
 } else {
   try {

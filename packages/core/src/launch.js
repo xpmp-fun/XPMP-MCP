@@ -1,3 +1,5 @@
+import { allowExecution, autoToken } from "./auto-sign.js";
+import { approvalMethod } from "./approval.js";
 import { credential } from "./credential.js";
 import {
   payerKey,
@@ -22,7 +24,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { Connection, PublicKey, VersionedTransaction } from "@solana/web3.js";
+import { mainnet } from "./xpmp/mainnet.js";
+import { PublicKey, VersionedTransaction } from "@solana/web3.js";
 import {
   DynamicBondingCurveClient,
   DYNAMIC_BONDING_CURVE_PROGRAM_ID,
@@ -43,6 +46,8 @@ import { discover, prepareQuick, checkQuick, postIdOf } from "./xpmp/quick.js";
 export async function quickLaunch({
   post,
   candidateId,
+  executionId,
+  approval,
   submit = false,
   cancel = false,
 }) {
@@ -51,35 +56,19 @@ export async function quickLaunch({
     if (submit || cancel) throw Error("Select a candidate first");
     return discover(postId);
   }
-  return launch({ quick: { postId, candidateId }, submit, cancel });
+  return launch({
+    quick: { postId, candidateId },
+    approval,
+    executionId,
+    submit,
+    cancel,
+  });
 }
 
-const env = process.env;
 const receipts = () => join(localDir(), "launches");
 const file = (mint) =>
   join(receipts(), new PublicKey(mint).toBase58() + ".json");
 const maxLamports = 50000000;
-
-async function mainnet() {
-  const rpc = new Connection(
-    env.SOLANA_RPC_URL || "https://api.mainnet-beta.solana.com",
-    {
-      commitment: "confirmed",
-      fetch: (url, init) =>
-        fetch(url, {
-          ...init,
-          redirect: "error",
-          signal: AbortSignal.timeout(15000),
-        }),
-    },
-  );
-  if (
-    (await rpc.getGenesisHash()) !==
-    "5eykt4UsFv8P8NJdTREpY1vzqKqZKvdpKuc147dw2N9d"
-  )
-    throw Error("Wrong network");
-  return rpc;
-}
 
 export async function status({ mint }) {
   if (!existsSync(file(mint))) return { mint, state: "no_local_receipt" };
@@ -103,7 +92,9 @@ export async function status({ mint }) {
   } catch {
     /* Keep the original receipt available during RPC outages. */
   }
-  return { mint, pool, signature, state };
+  const result = { mint, pool, signature, state };
+  if (state === "finalized") result.tokenUrl = `https://xpmp.fun/token/${mint}`;
+  return result;
 }
 
 export async function build(rpc, payer, mint, input) {
@@ -142,6 +133,8 @@ export async function build(rpc, payer, mint, input) {
 }
 
 export async function launch({
+  executionId,
+  approval: requested,
   submit = false,
   cancel = false,
   quick,
@@ -251,8 +244,12 @@ export async function launch({
         maxLamports,
       };
       const approval = digest(plan);
-      if (submit && env.XPMP_APPROVAL !== approval)
-        return { state: "approval_required" };
+      const method =
+        submit &&
+        approvalMethod(payer, approval, requested, record.previewDigest);
+      if (submit && executionId !== undefined && method !== "auto")
+        return { state: "execution_blocked" };
+      if (submit && !method) return { state: "approval_required" };
       if (await rpc.getAccountInfo(mint)) throw Error("Mint already used");
       const tx = await build(rpc, payer, mint, {
         name,
@@ -262,9 +259,17 @@ export async function launch({
       const cost = await simulate(rpc, tx, plan.payer);
       if (Date.parse(record.expiresAt) <= Date.now())
         return { state: "reservation_expired" };
-      if (!submit)
+      if (!submit) {
+        store.save({ ...record, previewDigest: approval, previewCost: cost });
         return { state: "preview", ...plan, estimatedLamports: cost, approval };
-      return await submitOnce(rpc, tx, payer, plan, token, record);
+      }
+      return await submitOnce(rpc, tx, payer, plan, token, record, {
+        method,
+        executionId,
+        requested,
+        approval,
+        cost,
+      });
     } catch (error) {
       if (existsSync(file(record.address)))
         return status({ mint: record.address });
@@ -298,20 +303,54 @@ async function simulate(rpc, tx, payer) {
   return cost;
 }
 
-async function submitOnce(rpc, tx, payer, plan, token, record) {
+async function submitOnce(rpc, tx, payer, plan, token, record, authorization) {
+  const { method, executionId, requested, approval, cost } = authorization;
   const { pool, mint } = plan;
   if (
-    !env.XPMP_APPROVAL ||
-    digest(plan) !== env.XPMP_APPROVAL ||
+    digest(plan) !== approval ||
+    approvalMethod(payer, approval, requested, record.previewDigest) !==
+      method ||
     mint !== record.address ||
     plan.policyRevision !== record.policyRevision ||
     plan.expiresAt !== record.expiresAt ||
     payer.toBase58() !== plan.payer
   )
     throw Error("Approval mismatch");
-  const passphrase = credential("launch");
+  let passphrase;
+  if (
+    method === "auto" &&
+    (!Number.isSafeInteger(record.previewCost) || cost > record.previewCost)
+  )
+    return { state: "preview_required" };
+  if (method === "auto") {
+    // Leave time for the one-time Mint claim (15 second HTTP timeout).
+    passphrase = autoToken(payer, 20000);
+    if (!passphrase) return { state: "authorization_expiring" };
+  } else if (method === "prompt") {
+    const message = [
+      "Approve one XPMP Solana mainnet launch?",
+      "Payer: " + plan.payer,
+      "Mint: " + mint,
+      "Estimated SOL: " + (cost / 1e9).toFixed(9),
+      "Preview: " + approval,
+      "Enter the OWS passphrase to sign and submit.",
+    ].join("\n");
+    try {
+      passphrase = credential("launch", message);
+    } catch {
+      return { state: "approval_not_confirmed" };
+    }
+  } else {
+    passphrase = credential("launch");
+  }
+  if (
+    approvalMethod(payer, approval, requested, record.previewDigest) !== method
+  )
+    return { state: "approval_required" };
   if (Date.parse(record.expiresAt) <= Date.now())
     throw Error("Expired reservation");
+  if (method === "auto" && !allowExecution(payer, executionId, cost))
+    return { state: "execution_blocked" };
   mkdirSync(receipts(), { recursive: true, mode: 0o700 });
   writeFileSync(file(mint), JSON.stringify({ pool, plan }), {
     flag: "wx",
@@ -327,13 +366,21 @@ async function submitOnce(rpc, tx, payer, plan, token, record) {
   } finally {
     signer.secretKey.fill(0);
   }
+  if (
+    method === "auto" &&
+    (!allowExecution(payer, executionId) ||
+      autoToken(payer) !== passphrase ||
+      approvalMethod(payer, approval, requested, record.previewDigest) !==
+        method)
+  )
+    throw Error("Authorization no longer active");
   const { signature: payerSignature } = ows.signTransaction(
     payerName(),
     "solana",
     unsigned,
     passphrase,
     0,
-    env.OWS_VAULT,
+    process.env.OWS_VAULT,
   );
   tx.addSignature(payer, Buffer.from(payerSignature, "hex"));
   const raw = tx.serialize();

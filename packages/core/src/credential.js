@@ -1,5 +1,7 @@
 import { spawnSync } from "node:child_process";
 
+export class PromptCanceled extends Error {}
+
 const prompts = {
   create: "XPMP: enter a new OWS wallet passphrase (at least 8 characters)",
   confirm: "XPMP: repeat the passphrase",
@@ -8,12 +10,14 @@ const prompts = {
     "Sign the approved XPMP mainnet launch transaction. Enter the payer passphrase.",
 };
 
-function promptSecret(purpose) {
-  const prompt = prompts[purpose];
+function promptSecret(purpose, details) {
+  const prompt = details ?? prompts[purpose];
   if (process.platform === "darwin")
-    return spawnSync("/usr/bin/osascript", ["-"], {
-      input: `return text returned of (display dialog "${prompt}" default answer "" with hidden answer)`,
-      stdio: ["pipe", "pipe", "ignore"],
+    return spawnSync("/usr/bin/osascript", ["-", prompt], {
+      input: `on run argv
+return text returned of (display dialog (item 1 of argv) default answer "" with hidden answer)
+end run`,
+      stdio: ["pipe", "pipe", "pipe"],
     });
   if (process.platform === "linux") {
     if (
@@ -45,12 +49,21 @@ function promptSecret(purpose) {
   throw Error("No local password prompt available");
 }
 
-export function credential(purpose) {
-  if ((purpose === "signin" || purpose === "launch") && process.env.OWS_TOKEN)
+export function credential(purpose, details) {
+  if (
+    !details &&
+    (purpose === "signin" || purpose === "launch") &&
+    process.env.OWS_TOKEN
+  )
     return process.env.OWS_TOKEN;
-  const { status, stdout } = promptSecret(purpose);
+  const { status, stdout, stderr } = promptSecret(purpose, details);
   try {
-    if (status !== 0 || !stdout) throw Error("Canceled");
+    if (
+      status === 1 &&
+      (process.platform === "linux" || stderr?.includes("(-128)"))
+    )
+      throw new PromptCanceled("Canceled");
+    if (status !== 0 || !stdout) throw Error("Canceled or unavailable prompt");
     const secret = stdout.toString().replace(/\n$/, "");
     if (!secret || /[\r\n\0]/.test(secret)) throw Error("Invalid passphrase");
     return secret;

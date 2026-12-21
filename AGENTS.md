@@ -1,6 +1,6 @@
 # XPMP-MCP
 
-XPMP-MCP is an independent open-source MIT project. Use Node.js 22.14+ and npm. Keep the local stdio server in `apps/mcp`, launch logic in `packages/core/src`, and the three Agent Skills in `plugins/xpmp-mcp/skills`.
+XPMP-MCP is an independent open-source MIT project. Use Node.js 22.14+ and npm. Keep the local stdio server in `apps/mcp`, launch logic in `packages/core/src`, and the nine Agent Skills in `plugins/xpmp-mcp/skills`.
 
 ## Development
 

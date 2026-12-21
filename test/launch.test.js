@@ -1,5 +1,6 @@
 import test from "node:test";
-import { execFileSync } from "node:child_process";
+import { syncBuiltinESMExports } from "node:module";
+import childProcess, { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,12 +36,15 @@ import {
   stageMetadata,
 } from "../packages/core/src/xpmp/metadata.js";
 import { verifyMetadata } from "../packages/core/src/metadata.js";
+import { setExecution, autoStatus } from "../packages/core/src/auto-sign.js";
+import { walletAutoSign } from "../packages/core/src/approval.js";
+import { autoToken } from "../packages/core/src/auto-sign.js";
 import { launch, quickLaunch, status } from "../packages/core/src/launch.js";
 import { config, quote, claimer } from "../packages/core/src/xpmp/api.js";
 
 const input = { name: "Example", symbol: "EX" };
 
-test("stdio exposes quick launch, custom launch and status and rejects invalid arguments", async (t) => {
+test("stdio exposes launch tools and read-only wallet preview and rejects invalid arguments", async (t) => {
   const client = new Client({ name: "test", version: "1" });
   await client.connect(
     new StdioClientTransport({
@@ -51,10 +55,49 @@ test("stdio exposes quick launch, custom launch and status and rejects invalid a
   t.after(() => client.close());
   const result = await client.listTools();
   assert.deepEqual(result.tools.map((x) => x.name).sort(), [
+    "claim_earnings",
     "launch_status",
     "launch_token",
     "quick_launch",
+    "wallet_auto_execute",
+    "wallet_auto_sign",
+    "wallet_preview",
+    "wallet_withdrawal",
   ]);
+  for (const tool of result.tools.filter((x) =>
+    ["launch_token", "quick_launch"].includes(x.name),
+  )) {
+    assert.equal(tool.inputSchema.properties.approval.type, "string");
+  }
+  const preview = result.tools.find((tool) => tool.name === "wallet_preview");
+  assert.equal(preview.annotations.readOnlyHint, true);
+  for (const args of [
+    { action: "submit", mint: PublicKey.default.toBase58() },
+    { action: "list", receiver: "other" },
+  ]) {
+    assert.equal(
+      (await client.callTool({ name: "claim_earnings", arguments: args }))
+        .isError,
+      true,
+    );
+  }
+  for (const args of [
+    { action: "enable", address: PublicKey.default.toBase58() },
+    { action: "enable", minimumLamports: 100, maxLamports: 1 },
+    { action: "bind" },
+    { action: "status", reserveLamports: 200 },
+  ]) {
+    assert.equal(
+      (await client.callTool({ name: "wallet_withdrawal", arguments: args }))
+        .isError,
+      true,
+    );
+  }
+  const missingDuration = await client.callTool({
+    name: "wallet_auto_sign",
+    arguments: { action: "enable" },
+  });
+  assert.equal(missingDuration.isError, true);
   const bad = await client.callTool({
     name: "launch_token",
     arguments: { ...input, metadataUri: "file:///tmp/image" },
@@ -555,9 +598,50 @@ test("vault previews reuse reservations and never claim without matching approva
   await assert.rejects(quickLaunch(quick), /Invalid candidate/);
   changed = false;
   const plan = await quickLaunch(quick);
+  const mode = (...args) =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        ["apps/mcp/cli.js", "wallet", "approval", ...args],
+        { encoding: "utf8" },
+      ),
+    );
+  assert.deepEqual(mode(), { wallet, mode: "prompt" });
+  const confirmed = { ...quick, submit: true, approval: plan.approval };
+  assert.equal(mode("digest").mode, "digest");
+  assert.equal((await quickLaunch(confirmed)).state, "approval_required");
+  assert.equal(mode("prompt").mode, "prompt");
+  process.env.DISPLAY = ":1";
+  let accept = false;
+  let entered = "test";
+  const prompt = t.mock.method(childProcess, "spawnSync", () => ({
+    status: accept ? 0 : 1,
+    stderr: Buffer.from("User canceled. (-128)"),
+    stdout: Buffer.from(entered),
+  }));
+  syncBuiltinESMExports();
+  t.after(() => {
+    prompt.mock.restore();
+    syncBuiltinESMExports();
+  });
+  assert.equal(
+    (await quickLaunch({ ...confirmed, approval: "0".repeat(64) })).state,
+    "approval_required",
+  );
+  process.env.XPMP_APPROVAL = "0".repeat(64);
+  assert.equal((await quickLaunch(confirmed)).state, "approval_required");
+  delete process.env.XPMP_APPROVAL;
+  assert.equal(prompt.mock.callCount(), 0);
+  assert.equal((await quickLaunch(confirmed)).state, "approval_not_confirmed");
+  assert.equal(prompt.mock.callCount(), 1);
+  assert.ok(
+    prompt.mock.calls[0].arguments[1].join(" ").includes(plan.approval),
+  );
   assert.equal(plan.state, "preview");
   assert.equal(plan.candidateId, candidateId);
-  assert.equal(plan.metadata.image, image);
+  const stagedDocument = JSON.parse(files.get(new URL(stagedUri).pathname));
+  assert.deepEqual(plan.metadata, stagedDocument);
+  assert.equal(plan.onchainUri, stagedUri);
   assert(!JSON.stringify(plan).includes(reservation.claimToken));
   assert.deepEqual(await quickLaunch({ ...quick, post: postId }), plan);
   assert.equal(
@@ -577,7 +661,8 @@ test("vault previews reuse reservations and never claim without matching approva
   const preview = await launch(args);
   assert.equal(preview.mint, address);
   assert.equal(preview.metadataUri, staged);
-  assert.equal(preview.metadata.image, image);
+  assert.deepEqual(preview.metadata, stagedDocument);
+  assert.equal(preview.onchainUri, stagedUri);
   assert.equal(preview.estimatedLamports, 15000000);
   assert(!JSON.stringify(preview).includes(reservation.claimToken));
   assert.deepEqual(await launch(args), preview);
@@ -637,17 +722,65 @@ test("vault previews reuse reservations and never claim without matching approva
     Buffer.from("fixture"),
   );
   registerFail = true;
+  delete process.env.XPMP_APPROVAL;
+  accept = true;
   assert.equal(
-    (await launch({ ...args, submit: true })).state,
+    walletAutoSign({ action: "enable", durationMinutes: 30 }).state,
+    "active",
+  );
+  const key = new PublicKey(wallet);
+  setExecution(key, {
+    maxLaunchLamports: 15000000,
+    remainingLaunches: 1,
+    remainingLamports: null,
+  });
+  const { executionId } = autoStatus(key).autoExecute;
+  assert.equal(
+    (await launch({ ...args, submit: true, approval: next.approval })).state,
+    "execution_blocked",
+  );
+  assert.equal(
+    (
+      await launch({
+        ...args,
+        submit: true,
+        approval: next.approval,
+        executionId,
+      })
+    ).state,
     "registration_failed",
   );
+  assert.ok(
+    sign.mock.calls[0].arguments[3] === autoToken(new PublicKey(wallet)),
+  );
+  assert.equal(prompt.mock.callCount(), 2);
+  const change = { action: "enable", durationMinutes: 60 };
+  entered = "wrong-password";
+  const failure = walletAutoSign(change);
+  assert.equal(failure.state, "invalid_passphrase");
+  assert.ok(!JSON.stringify(failure).includes(entered));
+  assert.equal(ows.listPolicies(dir).length, 1);
+  assert.equal(ows.listApiKeys(dir).length, 1);
+  accept = false;
+  assert.equal(walletAutoSign(change).state, "authorization_canceled");
+  assert.equal(walletAutoSign({ action: "status" }).durationMinutes, 30);
+  accept = true;
+  entered = "test";
+  assert.equal(autoStatus(key).autoExecute.remainingLaunches, 0);
+  assert.equal(walletAutoSign({ action: "disable" }).state, "inactive");
+  assert.equal(autoStatus(key).state, "inactive");
   assert.equal((await status(next)).state, "registration_failed");
   assert.equal(send.mock.callCount(), 0);
   rmSync(receipt);
   registerFail = false;
   partial.mock.resetCalls();
   sign.mock.resetCalls();
-  const uncertain = await launch({ ...args, submit: true });
+  const uncertain = await launch({
+    ...args,
+    submit: true,
+    approval: next.approval,
+  });
+  assert.equal(prompt.mock.callCount(), 5);
   assert.equal(uncertain.state, "unknown");
   assert.deepEqual(writes.slice(-2), ["claim", "register"]);
   assert.equal(partial.mock.callCount(), 1);
@@ -658,11 +791,20 @@ test("vault previews reuse reservations and never claim without matching approva
     uncertain.signature,
   );
   let confirmationStatus = "confirmed";
+  let err = null;
   t.mock.method(rpc, "getSignatureStatuses", async () => ({
-    value: [{ confirmationStatus, err: null }],
+    value: [{ confirmationStatus, err }],
   }));
-  assert.equal((await launch({ ...args, submit: true })).state, "pending");
+  const pending = await launch({ ...args, submit: true });
+  assert.equal(pending.state, "pending");
+  assert.equal(pending.tokenUrl, undefined);
   confirmationStatus = "finalized";
-  assert.equal((await status(result)).state, "finalized");
+  const finalized = await status(result);
+  assert.equal(finalized.state, "finalized");
+  assert.equal(finalized.tokenUrl, "https://xpmp.fun/token/" + address);
+  err = { InstructionError: [0, "InvalidArgument"] };
+  const failed = await status(result);
+  assert.equal(failed.state, "failed");
+  assert.equal(failed.tokenUrl, undefined);
   assert.equal(send.mock.callCount(), 1);
 });

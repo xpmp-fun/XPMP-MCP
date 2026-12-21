@@ -141,15 +141,19 @@ export async function session(wallet) {
   }
 }
 
-export async function sessionStatus() {
+export function configuredPayer() {
   const vault = process.env.OWS_VAULT || join(homedir(), ".ows");
-  if (!existsSync(join(vault, "wallets"))) return { state: "wallet_required" };
-  let wallet;
+  if (!existsSync(join(vault, "wallets"))) return;
   try {
-    wallet = payerKey().toBase58();
+    return payerKey();
   } catch {
-    return { state: "wallet_required" };
+    return;
   }
+}
+
+export async function sessionStatus() {
+  const wallet = configuredPayer()?.toBase58();
+  if (!wallet) return { state: "wallet_required" };
   return {
     state: (await session(wallet)) ? "signed_in" : "login_required",
     wallet,
