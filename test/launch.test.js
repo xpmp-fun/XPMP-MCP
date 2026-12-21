@@ -1,7 +1,7 @@
 import test from "node:test";
 import { execFileSync } from "node:child_process";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -23,6 +23,7 @@ import {
   signInMessage,
   localDir,
   signIn,
+  sessionStatus,
 } from "../packages/core/src/xpmp/session.js";
 import {
   digest,
@@ -272,15 +273,19 @@ test("vault previews reuse reservations and never claim without matching approva
     Object.assign(process.env, original);
     rmSync(dir, { recursive: true, force: true });
   });
+  const check = () =>
+    JSON.parse(
+      execFileSync(process.execPath, ["apps/mcp/cli.js", "status"], {
+        encoding: "utf8",
+        timeout: 5000,
+      }),
+    );
+  assert.deepEqual(check(), { state: "wallet_required" });
+  assert.equal(existsSync(join(dir, "wallets")), false);
   const wallet = createWallet("payer", "test", 12, dir).accounts.find((a) =>
     a.chainId.startsWith("solana:"),
   ).address;
-  const checked = execFileSync(
-    process.execPath,
-    ["apps/mcp/signin.js", "--check"],
-    { encoding: "utf8", timeout: 5000 },
-  );
-  assert.deepEqual(JSON.parse(checked), { state: "login_required", wallet });
+  assert.deepEqual(check(), { state: "login_required", wallet });
   const address = "ff2NUMicx9PNUqdcJU2MWpXtgsedonJhrsGase4xpmp";
   const files = new Map();
   async function add(content) {
@@ -520,6 +525,7 @@ test("vault previews reuse reservations and never claim without matching approva
   });
   assert.equal(await signIn(), wallet);
   auth.mock.restore();
+  assert.deepEqual(await sessionStatus(), { state: "signed_in", wallet });
   assert.equal(loginSign.mock.callCount(), 1);
   identity = "wrong";
   assert.equal((await launch(args)).state, "login_required");

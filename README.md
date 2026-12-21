@@ -12,6 +12,6 @@ npx xpmp-mcp
 
 Restart your Agent. The installer connects Codex and Claude Code when their CLIs are on PATH. It preserves existing entries and prints the server path for other clients.
 
-Setup never signs in or submits transactions. Launches use real SOL on mainnet and require separate approval. Keep credentials private.
+Run `npx xpmp-mcp status` to check your session. Setup never signs in or submits transactions. Launches use real SOL on mainnet and require separate approval. Keep credentials private.
 
 [Client and wallet setup](https://github.com/xpmp-fun/XPMP-MCP/blob/main/docs/setup.md) · [Launch guide](https://github.com/xpmp-fun/XPMP-MCP/blob/main/docs/launch.md) · [MIT license](LICENSE)

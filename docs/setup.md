@@ -23,6 +23,14 @@ The installation lives in `~/.xpmp-mcp/runtime/node_modules/xpmp-mcp`, independe
 
 Use the `xpmp-wallet-create` skill on macOS to create or check the payer. Back up the encrypted wallet and verify recovery before funding. No local Mint wallet is required.
 
-Use the `xpmp-signin` skill or `npm run signin -- --check` from the installation directory to check the current session without signing. To authorize sign-in, run `npm run signin` in the same directory. The command reuses an active session. When a new session is needed, it signs a Solana sign-in message for https://xpmp.fun and verifies the wallet. It cannot submit a transaction. MCP tools never start sign-in automatically.
+Check the current wallet session from any directory.
+
+```sh
+npx xpmp-mcp status
+```
+
+This command reports `wallet_required`, `login_required` or `signed_in`. It verifies a saved session with XPMP without signing or changing client settings. A verification failure exits with an error.
+
+To authorize sign-in, run `npm run signin` in the installation directory. The command reuses an active session. When a new session is needed, it signs a Solana sign-in message for https://xpmp.fun and verifies the wallet. It cannot submit a transaction. MCP tools never start sign-in automatically.
 
 Keep `~/.xpmp-mcp/` private. It contains the session cookie, reservation proofs and launch receipts including signed transaction bytes. The Mint seed is never written to disk by the MCP server. Remove the local session file to stop using the cached login.

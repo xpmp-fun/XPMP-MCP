@@ -1,8 +1,4 @@
-import {
-  payerKey,
-  session,
-  signIn,
-} from "../../packages/core/src/xpmp/session.js";
+import { sessionStatus, signIn } from "../../packages/core/src/xpmp/session.js";
 
 const args = process.argv.slice(2);
 if (args.length > 1 || (args.length && args[0] !== "--check")) {
@@ -10,11 +6,9 @@ if (args.length > 1 || (args.length && args[0] !== "--check")) {
   process.exitCode = 2;
 } else {
   try {
-    const wallet = payerKey().toBase58();
-    if (await session(wallet)) {
-      console.log(JSON.stringify({ state: "signed_in", wallet }));
-    } else if (args[0] === "--check") {
-      console.log(JSON.stringify({ state: "login_required", wallet }));
+    const status = await sessionStatus();
+    if (args[0] === "--check" || status.state !== "login_required") {
+      console.log(JSON.stringify(status));
     } else {
       console.error(
         "Signing an XPMP sign-in message only. No transaction will be signed.",

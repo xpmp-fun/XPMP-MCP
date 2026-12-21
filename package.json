@@ -1,6 +1,6 @@
 {
   "name": "xpmp-mcp",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -27,7 +27,7 @@
     "@types/ws": "8.18.1"
   },
   "bin": {
-    "xpmp-mcp": "apps/mcp/install.js"
+    "xpmp-mcp": "apps/mcp/cli.js"
   },
   "description": "Local XPMP MCP server and Agent Skills for Solana token launches",
   "repository": {

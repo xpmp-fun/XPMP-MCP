@@ -102,8 +102,19 @@ function install() {
   else console.log("Restart your Agent to load XPMP.");
 }
 
-if (process.argv.length > 2) {
-  console.error("Usage: npx xpmp-mcp");
+const args = process.argv.slice(2);
+if (args.length === 1 && args[0] === "status") {
+  const { sessionStatus } = await import(
+    "../../packages/core/src/xpmp/session.js"
+  );
+  try {
+    console.log(JSON.stringify(await sessionStatus()));
+  } catch {
+    console.error("Unable to verify the XPMP session.");
+    process.exitCode = 1;
+  }
+} else if (args.length) {
+  console.error("Usage: npx xpmp-mcp [status]");
   process.exitCode = 2;
 } else {
   try {

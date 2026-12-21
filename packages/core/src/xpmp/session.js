@@ -1,5 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync, renameSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  writeFileSync,
+  renameSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -150,4 +156,19 @@ export async function session(wallet) {
   } catch (error) {
     if (error.message !== "XAUTH_AUTH_REQUIRED") throw error;
   }
+}
+
+export async function sessionStatus() {
+  const vault = process.env.OWS_VAULT || join(homedir(), ".ows");
+  if (!existsSync(join(vault, "wallets"))) return { state: "wallet_required" };
+  let wallet;
+  try {
+    wallet = payerKey().toBase58();
+  } catch {
+    return { state: "wallet_required" };
+  }
+  return {
+    state: (await session(wallet)) ? "signed_in" : "login_required",
+    wallet,
+  };
 }
