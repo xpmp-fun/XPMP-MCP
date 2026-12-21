@@ -19,6 +19,16 @@ The installation lives in `~/.xpmp-mcp/runtime/node_modules/xpmp-mcp`, independe
 - Use a funded [OWS](https://github.com/open-wallet-standard/core) payer. The default name is `xpmp-payer`. Set `OWS_VAULT` for a nondefault vault. On macOS a local password dialog opens for login and approved submission. Other hosts require `OWS_TOKEN` injected locally. Keep credentials out of chat, source files and tool arguments.
 - SOLANA_RPC_URL optionally overrides the public mainnet RPC. Use a trusted endpoint. The server checks the genesis hash before chain operations.
 
+## Optional project dependency
+
+To keep XPMP-MCP in your project dependencies, run this in the project directory.
+
+```sh
+npm i xpmp-mcp
+```
+
+This installs the package locally. Run `npx xpmp-mcp` to configure the Agent.
+
 ## Wallet and login
 
 Use the `xpmp-wallet-create` skill on macOS to create or check the payer. Back up the encrypted wallet and verify recovery before funding. No local Mint wallet is required.

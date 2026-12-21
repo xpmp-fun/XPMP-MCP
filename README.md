@@ -12,6 +12,8 @@ npx xpmp-mcp
 
 Restart your Agent. The installer connects Codex and Claude Code when their CLIs are on PATH. It preserves existing entries and prints the server path for other clients.
 
+To add XPMP-MCP to a project, run `npm i xpmp-mcp` in the project directory. Run `npx xpmp-mcp` separately to configure your Agent.
+
 Check your session with `npx xpmp-mcp status`. To sign in, run `npx xpmp-mcp signin`. Sign-in never authorizes a transaction.
 
 Launches use real SOL on mainnet and require separate approval. Keep credentials private.
